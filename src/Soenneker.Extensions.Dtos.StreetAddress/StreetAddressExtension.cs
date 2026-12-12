@@ -36,7 +36,8 @@ public static class StreetAddressExtension
     /// </example>
     public static string ToFormattedString(this Soenneker.Dtos.StreetAddress.StreetAddress address)
     {
-        using var psb = new PooledStringBuilder(128);
+        System.Span<char> initial = stackalloc char[256];
+        using var psb = new PooledStringBuilder(initial);
         var hasComponent = false;
 
         if (!address.Line1.IsNullOrEmpty())
@@ -127,7 +128,8 @@ public static class StreetAddressExtension
     /// </example>
     public static string ToFormattedHtmlString(this Soenneker.Dtos.StreetAddress.StreetAddress address)
     {
-        using var psb = new PooledStringBuilder(128);
+        System.Span<char> initial = stackalloc char[256];
+        using var psb = new PooledStringBuilder(initial);
         var hasOutput = false;
 
         if (!address.Line1.IsNullOrEmpty())
