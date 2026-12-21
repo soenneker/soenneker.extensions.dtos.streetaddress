@@ -36,6 +36,12 @@ public static class StreetAddressExtension
     /// </example>
     public static string ToFormattedString(this Soenneker.Dtos.StreetAddress.StreetAddress address)
     {
+        if (string.IsNullOrEmpty(address.City) && string.IsNullOrEmpty(address.Line2) &&
+            string.IsNullOrEmpty(address.State) && string.IsNullOrEmpty(address.Province) &&
+            string.IsNullOrEmpty(address.Region) && string.IsNullOrEmpty(address.PostalCode) &&
+            string.IsNullOrEmpty(address.Country) && string.IsNullOrEmpty(address.AdditionalInfo))
+            return address.Line1 ?? string.Empty;
+
         System.Span<char> initial = stackalloc char[256];
         using var psb = new PooledStringBuilder(initial);
         var hasComponent = false;
