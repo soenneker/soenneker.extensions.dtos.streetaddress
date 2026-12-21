@@ -99,4 +99,21 @@ public class StreetAddressExtensionTests : HostedUnitTest
 
         address.ToFormattedHtmlString().Should().Be("1 &lt;Main&gt; &amp; Co<br/>A&amp;B, TX 75001 (US)");
     }
+
+    [Test]
+    public void Partial_and_long_addresses_keep_formatting_and_escaping()
+    {
+        var value = new Soenneker.Dtos.StreetAddress.StreetAddress { City = "A&B" };
+        value.ToFormattedString().Should().Be("A&B");
+        value.ToFormattedHtmlString().Should().Be("A&amp;B");
+
+        value.Region = "Region";
+        value.Province = "Province";
+        value.ToFormattedString().Should().Be("A&B, Province");
+        value.State = "State";
+        value.Line1 = new string('x', 300);
+        value.AdditionalInfo = "Door";
+        value.ToFormattedString().Should().Be(value.Line1 + ", A&B, State, Door");
+        value.ToFormattedHtmlString().Should().Be(value.Line1 + "<br/>A&amp;B, State");
+    }
 }

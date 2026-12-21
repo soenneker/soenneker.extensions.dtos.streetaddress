@@ -36,11 +36,26 @@ public static class StreetAddressExtension
     /// </example>
     public static string ToFormattedString(this Soenneker.Dtos.StreetAddress.StreetAddress address)
     {
-        if (string.IsNullOrEmpty(address.City) && string.IsNullOrEmpty(address.Line2) &&
-            string.IsNullOrEmpty(address.State) && string.IsNullOrEmpty(address.Province) &&
-            string.IsNullOrEmpty(address.Region) && string.IsNullOrEmpty(address.PostalCode) &&
+        string? area = AdministrativeArea(address);
+        if (string.IsNullOrEmpty(address.Line2) && string.IsNullOrEmpty(address.PostalCode) &&
             string.IsNullOrEmpty(address.Country) && string.IsNullOrEmpty(address.AdditionalInfo))
-            return address.Line1 ?? string.Empty;
+        {
+            if (string.IsNullOrEmpty(area))
+            {
+                if (string.IsNullOrEmpty(address.City))
+                    return address.Line1 ?? string.Empty;
+                if (string.IsNullOrEmpty(address.Line1))
+                    return address.City;
+
+                return string.Concat(address.Line1, _delimiter, address.City);
+            }
+
+            if (string.IsNullOrEmpty(address.Line1))
+                return string.IsNullOrEmpty(address.City) ? area : string.Concat(address.City, _delimiter, area);
+        }
+
+        if (address.Line1 is { Length: > 256 })
+            return JoinLongAddress(address, area);
 
         System.Span<char> initial = stackalloc char[256];
         using var psb = new PooledStringBuilder(initial);
@@ -68,17 +83,11 @@ public static class StreetAddressExtension
             hasComponent = true;
         }
 
-        string? administrativeArea = !address.State.IsNullOrEmpty()
-            ? address.State
-            : !address.Province.IsNullOrEmpty()
-                ? address.Province
-                : address.Region;
-
-        if (!administrativeArea.IsNullOrEmpty())
+        if (!area.IsNullOrEmpty())
         {
             if (hasComponent)
                 psb.Append(_delimiter);
-            psb.Append(administrativeArea);
+            psb.Append(area);
             hasComponent = true;
         }
 
@@ -108,6 +117,23 @@ public static class StreetAddressExtension
         return psb.ToString();
     }
 
+    private static string? AdministrativeArea(Soenneker.Dtos.StreetAddress.StreetAddress address) =>
+        !string.IsNullOrEmpty(address.State) ? address.State :
+        !string.IsNullOrEmpty(address.Province) ? address.Province : address.Region;
+
+    private static string JoinLongAddress(Soenneker.Dtos.StreetAddress.StreetAddress address, string? area)
+    {
+        System.Span<string?> parts = [address.Line1, address.Line2, address.City, area, address.PostalCode, address.Country, address.AdditionalInfo];
+        int count = 0;
+        foreach (string? part in parts)
+        {
+            if (!string.IsNullOrEmpty(part))
+                parts[count++] = part;
+        }
+
+        return string.Join(_delimiter, parts[..count]);
+    }
+
     /// <summary>
     /// Converts a <see cref="StreetAddress"/> into a multi-line formatted HTML address string.
     /// </summary>
@@ -134,6 +160,21 @@ public static class StreetAddressExtension
     /// </example>
     public static string ToFormattedHtmlString(this Soenneker.Dtos.StreetAddress.StreetAddress address)
     {
+        string? area = AdministrativeArea(address);
+        if (string.IsNullOrEmpty(address.Line2) && string.IsNullOrEmpty(address.PostalCode) && string.IsNullOrEmpty(address.Country))
+        {
+            if (string.IsNullOrEmpty(address.City) && string.IsNullOrEmpty(area))
+                return string.IsNullOrEmpty(address.Line1) ? string.Empty : WebUtility.HtmlEncode(address.Line1);
+
+            if (string.IsNullOrEmpty(address.Line1))
+            {
+                if (string.IsNullOrEmpty(address.City))
+                    return WebUtility.HtmlEncode(area!);
+                if (string.IsNullOrEmpty(area))
+                    return WebUtility.HtmlEncode(address.City);
+            }
+        }
+
         System.Span<char> initial = stackalloc char[256];
         using var psb = new PooledStringBuilder(initial);
         var hasOutput = false;
@@ -152,13 +193,7 @@ public static class StreetAddressExtension
             hasOutput = true;
         }
 
-        string? administrativeArea = !address.State.IsNullOrEmpty()
-            ? address.State
-            : !address.Province.IsNullOrEmpty()
-                ? address.Province
-                : address.Region;
-
-        bool hasLocalityLine = !address.City.IsNullOrEmpty() || !administrativeArea.IsNullOrEmpty() || !address.PostalCode.IsNullOrEmpty() ||
+        bool hasLocalityLine = !address.City.IsNullOrEmpty() || !area.IsNullOrEmpty() || !address.PostalCode.IsNullOrEmpty() ||
                                !address.Country.IsNullOrEmpty();
 
         if (hasLocalityLine && hasOutput)
@@ -172,11 +207,11 @@ public static class StreetAddressExtension
             hasLocalityComponent = true;
         }
 
-        if (!administrativeArea.IsNullOrEmpty())
+        if (!area.IsNullOrEmpty())
         {
             if (hasLocalityComponent)
                 psb.Append(", ");
-            psb.Append(WebUtility.HtmlEncode(administrativeArea));
+            psb.Append(WebUtility.HtmlEncode(area));
             hasLocalityComponent = true;
         }
 
